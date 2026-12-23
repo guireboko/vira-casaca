@@ -1,0 +1,56 @@
+{
+  "name": "vira-casaca",
+  "version": "0.1.0",
+  "description": "Changed a JSON Schema? Shows a small JSON document the old version accepted and the new one refuses, confirmed with Ajv on both sides.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/guireboko/vira-casaca.git"
+  },
+  "homepage": "https://github.com/guireboko/vira-casaca#readme",
+  "bugs": "https://github.com/guireboko/vira-casaca/issues",
+  "type": "module",
+  "bin": {
+    "vira-casaca": "dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "clean": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\"",
+    "build": "npm run clean && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "pretest": "npm run build",
+    "test": "vitest run",
+    "prepack": "npm run build"
+  },
+  "keywords": [
+    "json-schema",
+    "breaking-changes",
+    "backward-compatibility",
+    "counterexample",
+    "ajv",
+    "cli"
+  ],
+  "dependencies": {
+    "ajv": "^8.20.0",
+    "ajv-draft-04": "^1.0.0",
+    "ajv-formats": "^3.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}
