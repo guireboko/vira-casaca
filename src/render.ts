@@ -46,6 +46,6 @@ export function renderText({ title, old, new: next, comparison }: Report, max: n
     add();
   }
   const drafts = oldDraft === newDraft ? `draft ${oldDraft}` : `draft ${oldDraft} and draft ${newDraft}`;
-  add(`  ${accepted} valid old documents checked with Ajv, ${drafts}${exhausted ? `. Stopped after ${tried} values, there may be more (--budget)` : ""}`);
+  add(`  ${accepted} valid old document${accepted === 1 ? "" : "s"} checked with Ajv, ${drafts}${exhausted ? `. Stopped after ${tried} values, there may be more (--budget)` : ""}`);
   return lines.join("\n");
 }

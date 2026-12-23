@@ -160,6 +160,10 @@ test("says none-found, not compatible, when it cannot prove it", () => {
   expect(result.accepted).toBeGreaterThan(0);
 });
 
+test("counts each valid document once", () => {
+  expect(compare({ enum: ["a", "b"] }, { enum: ["a"] }).accepted).toBe(2);
+});
+
 test("comparing nothing is an error", () => {
   const impossible = { type: "string", allOf: [{ minLength: 3 }, { maxLength: 2 }] };
   expect(() => compare(impossible, { type: "string", maxLength: 1 })).toThrow(/nothing was compared/);

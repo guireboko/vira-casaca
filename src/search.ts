@@ -36,8 +36,8 @@ export class OutOfBudget extends Error {}
 export class Search {
   /** How many values were tried, whole documents and parts of them. */
   tried = 0;
-  /** How many different whole documents the old schema accepted. */
-  accepted = 0;
+  /** The different whole documents that the old schema accepted. */
+  readonly accepted = new Set<string>();
   private readonly found = new Map<string, Json[]>();
   private readonly samples = new Map<string, Json[]>();
   private readonly sampling = new Set<string>();
@@ -50,7 +50,7 @@ export class Search {
     const old = [{ node: this.old }];
     const next = [[{ node: this.next }]];
     try {
-      for (const value of this.sample(old)) if (this.accepts(old, value)) this.accepted++;
+      for (const value of this.sample(old)) this.accepted.add(JSON.stringify(value));
       return this.breaking(old, next);
     } catch (error) {
       if (!(error instanceof OutOfBudget)) throw error;
@@ -61,14 +61,18 @@ export class Search {
   /** Random documents, for what the walk through both schemas did not think of. */
   *randomDocuments(count: number): Generator<Json> {
     const random = new Random(1);
+    const seen = new Set<string>();
     const hints = ways([{ node: this.next }]).flatMap((way) => way.nodes);
     try {
       for (let i = 0; i < count; i++) {
         const value = this.random([{ node: this.old }], hints, random);
         if (value === undefined) continue;
+        const text = JSON.stringify(value);
+        if (seen.has(text)) continue;
+        seen.add(text);
         this.spend();
         if (!this.old.side.accepts(this.old, value)) continue;
-        this.accepted++;
+        this.accepted.add(text);
         if (!this.next.side.accepts(this.next, value)) yield value;
       }
     } catch (error) {
@@ -111,7 +115,7 @@ export class Search {
       seen.add(text);
       this.spend();
       if (!this.accepts(old, value)) return false;
-      if (old[0]?.node === this.old) this.accepted++;
+      if (old.length === 1 && old[0]!.node === this.old) this.accepted.add(text);
       if (next.some((rules) => this.accepts(rules, value))) return false;
       const reason = next.map((rules) => this.reason(rules, value)).join(" | ");
       if (reasons.has(reason)) return true;

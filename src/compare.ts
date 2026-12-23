@@ -33,7 +33,7 @@ export interface Comparison {
   breaks: Break[];
   /** Values given to Ajv during the search, parts of documents included. */
   tried: number;
-  /** Whole documents among them that the old schema accepted. */
+  /** Different whole documents among them that the old schema accepted. */
   accepted: number;
   /** The search stopped at its budget, so there may be more. */
   exhausted: boolean;
@@ -122,7 +122,7 @@ export function compareInputs(oldInput: SideInput, newInput: SideInput, options:
   };
   search.documents().forEach(collect);
   for (const value of search.randomDocuments(smallest.size > 0 ? 500 : 4000)) collect(value);
-  if (search.accepted === 0) {
+  if (search.accepted.size === 0) {
     throw new CannotCompare(`${oldInput.name}: could not build a single document that the old schema accepts, so nothing was compared`);
   }
 
@@ -154,7 +154,7 @@ export function compareInputs(oldInput: SideInput, newInput: SideInput, options:
     verdict: breaks.length > 0 ? "broken" : "none-found",
     breaks,
     tried: Math.min(search.tried, budget),
-    accepted: search.accepted,
+    accepted: search.accepted.size,
     exhausted: search.exhausted,
     ...drafts,
   };

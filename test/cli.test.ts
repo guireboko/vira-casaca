@@ -53,7 +53,7 @@ test("none found says so and exits 0", () => {
   write("p1.json", { type: "string", pattern: "^a$" });
   write("p2.json", { type: "string", pattern: "^(a|b)$" });
   const { status, stdout } = run(["p1.json", "p2.json"]);
-  expect(stdout).toMatch(/none found\. This is not proof that the schemas are compatible\.\n  \d+ valid old documents checked/);
+  expect(stdout).toMatch(/none found\. This is not proof that the schemas are compatible\.\n  1 valid old document checked/);
   expect(status).toBe(0);
 });
 
