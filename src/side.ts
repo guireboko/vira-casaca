@@ -117,6 +117,7 @@ export class Side {
   private readonly anchors = new Map<string, { document: string; path: string[] }>();
   private readonly nodes = new Map<string, Node>();
   private readonly validators = new Map<Node, ValidateFunction | null>();
+  private readonly children = new WeakMap<Node, Map<string, Node>>();
   private readonly known = new Map<string, boolean>();
   private readonly patterns = new Map<string, RegExp>();
   private readonly ajv: Ajv;
@@ -244,7 +245,13 @@ export class Side {
   }
 
   child(node: Node, ...path: string[]): Node {
-    return this.node(node.document, [...node.path, ...path]);
+    // Asked for all the time, and building the pointer is slow.
+    const key = path.length === 1 ? path[0]! : path.join("\n");
+    let children = this.children.get(node);
+    if (!children) this.children.set(node, (children = new Map()));
+    let child = children.get(key);
+    if (!child) children.set(key, (child = this.node(node.document, [...node.path, ...path])));
+    return child;
   }
 
   /** The node a `$ref` points to, or undefined when it cannot be followed. */

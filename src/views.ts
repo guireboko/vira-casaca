@@ -25,7 +25,16 @@ export function mapOf(node: Node, name: string): JsonObject {
 
 export const required = (node: Node): string[] => listOf(node, "required") as string[];
 
-export function kinds(node: Node): Set<Kind> {
+const knownKinds = new WeakMap<Node, Set<Kind>>();
+
+/** The types a node allows. */
+export function kinds(node: Node): ReadonlySet<Kind> {
+  let known = knownKinds.get(node);
+  if (!known) knownKinds.set(node, (known = readKinds(node)));
+  return known;
+}
+
+function readKinds(node: Node): Set<Kind> {
   if (node.schema === false) return new Set();
   const type = keyword(node, "type");
   if (type === undefined) return new Set(KINDS);
@@ -41,8 +50,8 @@ export function kinds(node: Node): Set<Kind> {
 export function commonKinds(nodes: Node[]): Set<Kind> {
   let result = new Set<Kind>(KINDS);
   for (const node of nodes) {
-    const own = kinds(node);
-    result = new Set([...result].filter((kind) => own.has(kind)));
+    const allowed = kinds(node);
+    if (allowed.size < KINDS.length) result = new Set([...result].filter((kind) => allowed.has(kind)));
   }
   return result;
 }

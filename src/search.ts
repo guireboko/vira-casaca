@@ -122,10 +122,11 @@ export class Search {
 
     const nextWays = next.flatMap((rules) => ways(rules));
     const nextNodes = [...new Set(nextWays.flatMap((way) => way.nodes))];
-    for (const way of ways(old)) {
+    const oldWays = ways(old);
+    this.across(oldWays, old, nextNodes, nextWays, tryValue);
+    for (const way of oldWays) {
       const possible = commonKinds(way.nodes);
       for (const value of this.simple(way, nextNodes, possible)) tryValue(value);
-      this.across(way, old, nextNodes, nextWays, tryValue);
       if (possible.has("array")) this.arrays(way, nextWays, tryValue);
       if (possible.has("object")) this.objects(way, nextWays, tryValue);
     }
@@ -211,16 +212,15 @@ export class Search {
   }
 
   /** Rules that only show when several parts of the new schema are looked at together. */
-  private across(way: Way, old: Rule[], nextNodes: Node[], nextWays: Way[], tryValue: (value: Json | undefined) => boolean): void {
-    const base = [...way.nodes.map((node) => ({ node })), ...way.not.map((node) => ({ node, not: true }))];
+  private across(oldWays: Way[], old: Rule[], nextNodes: Node[], nextWays: Way[], tryValue: (value: Json | undefined) => boolean): void {
     for (const node of nextNodes) {
       const exactly = branches(node, "oneOf").slice(0, 24);
       for (const [i, one] of exactly.entries()) {
-        for (const other of exactly.slice(i + 1)) for (const value of this.sample([...base, { node: one }, { node: other }])) tryValue(value);
+        for (const other of exactly.slice(i + 1)) for (const value of this.sample([...old, { node: one }, { node: other }])) tryValue(value);
       }
       if (keyword(node, "if") !== undefined) {
         const condition = node.side.child(node, "if");
-        for (const value of this.sample([...base, { node: condition }])) tryValue(value);
+        for (const value of this.sample([...old, { node: condition }])) tryValue(value);
         if (keyword(node, "then") !== undefined) {
           for (const value of this.breaking([...old, { node: condition }], [[{ node: node.side.child(node, "then") }]])) tryValue(value);
         }
@@ -229,17 +229,16 @@ export class Search {
         }
       }
       for (const [name, schema] of dependentNodes(node)) {
-        tryValue(this.object(way, { [name]: undefined }));
         for (const value of this.breaking(old, [[{ node: schema }]])) {
           if (tryValue(value) || !isObject(value) || Object.hasOwn(value, name)) continue;
-          for (const extra of this.property(way, name)) tryValue(withProperty(value, name, extra));
+          for (const way of oldWays.slice(0, 20)) for (const extra of this.property(way, name)) tryValue(withProperty(value, name, extra));
         }
       }
     }
     for (const node of new Set(nextWays.flatMap((next) => next.not))) {
-      for (const value of this.sample([...base, { node }])) tryValue(value);
+      for (const value of this.sample([...old, { node }])) tryValue(value);
       // Two different "not" swap sides: look for what the new one covers and the old one does not.
-      for (const before of way.not) for (const value of this.breaking([{ node }], [[{ node: before }]])) tryValue(value);
+      for (const before of new Set(oldWays.flatMap((way) => way.not))) for (const value of this.breaking([{ node }], [[{ node: before }]])) tryValue(value);
     }
   }
 
@@ -372,15 +371,16 @@ export class Search {
   }
 
   /** A small object for this way that has the wished properties. Undefined values are filled in. */
-  private object(way: Way, wish: Record<string, Json | undefined>, depth = 0): JsonObject | undefined {
+  private object(way: Way, wish: Record<string, Json | undefined>, tries = { left: 24 }): JsonObject | undefined {
     const names = new Set([...way.nodes.flatMap(required), ...Object.keys(wish)]);
     for (const name of names) {
       for (const node of way.nodes) {
         for (const [key, others] of dependentNames(node)) if (key === name) for (const other of others) names.add(other);
         for (const [key, schema] of dependentNodes(node)) {
-          if (key !== name || way.nodes.includes(schema) || depth > 5) continue;
+          if (key !== name || way.nodes.includes(schema)) continue;
           for (const more of ways([...way.nodes, schema].map((n) => ({ node: n }))).slice(0, 20)) {
-            const value = this.object({ nodes: more.nodes, not: way.not }, wish, depth + 1);
+            if (tries.left-- <= 0) return undefined;
+            const value = this.object({ nodes: more.nodes, not: way.not }, wish, tries);
             if (value) return value;
           }
           return undefined;
