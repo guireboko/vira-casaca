@@ -132,6 +132,14 @@ test("a document shows one problem, not two", () => {
   expect(compare(old, next).breaks.map((item) => item.document)).toEqual([{ version: 0 }, { name: "", version: 1 }]);
 });
 
+test("blames the rule that changed, not one that was always there", () => {
+  const hooks = (rule: object): Json => ({
+    anyOf: [props({ id: { enum: ["meta"] }, n: {} }, { required: ["id"] }), props({ id: S, n: rule } as Json, { required: ["id"] })],
+  });
+  const { breaks } = compare(hooks({}), hooks({ type: "integer" }));
+  expect(breaks).toMatchObject([{ document: { id: "", n: "" }, path: "/n", keyword: "type" }]);
+});
+
 /** Changes that refuse nothing. */
 const PROVEN: [string, Json, Json][] = [
   ["the same schema with another description", props({ a: S }), { ...(props({ a: S }) as object), description: "x" } as Json],

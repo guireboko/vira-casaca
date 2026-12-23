@@ -1,6 +1,6 @@
 import type { ErrorObject } from "ajv";
 import { isObject, own, parsePointer, type Json } from "./json.js";
-import type { Node } from "./side.js";
+import type { Node, Side } from "./side.js";
 import { branches, dependentNodes, itemNodes, keyword, mapOf } from "./views.js";
 
 export interface Reason {
@@ -22,14 +22,6 @@ function rank(error: ErrorObject): number {
   const depth = error.instancePath === "" ? 0 : error.instancePath.split("/").length - 1;
   const weak = WEAK.indexOf(error.keyword);
   return depth * 10 + (weak < 0 ? 5 : weak);
-}
-
-export function valueAt(value: Json, path: string): Json | undefined {
-  let current: Json | undefined = value;
-  for (const key of parsePointer(path)) {
-    current = Array.isArray(current) ? current[Number(key)] : isObject(current) ? own(current, key) : undefined;
-  }
-  return current;
 }
 
 const ENUM = "one of the allowed values";
@@ -93,13 +85,18 @@ function inPlace(start: Node[]): Node[] {
   return [...found];
 }
 
-/** Ajv reports every alternative of an anyOf. This picks the error that says most. */
-export function mainReason(errors: ErrorObject[], value: Json): Reason {
+/**
+ * Ajv reports every alternative of an anyOf. This picks the error that says
+ * most, and prefers rules that the old version did not have.
+ */
+export function mainReason(errors: ErrorObject[], old: Side): Reason {
   // An item that fails "contains" is no problem in itself. That no item passes is.
   const contains = errors.filter((error) => error.keyword === "contains").map((error) => `${error.schemaPath}/`);
   const leaves = errors.filter((error) => !contains.some((path) => error.schemaPath.startsWith(path)) && !WRAPPERS.has(error.keyword) && !(error.keyword === "oneOf" && !error.params["passingSchemas"]));
-  let best = leaves[0] ?? errors[0]!;
-  for (const error of leaves) if (rank(error) > rank(best)) best = error;
+  const changed = leaves.filter((error) => !old.hasRule(error));
+  const candidates = changed.length > 0 ? changed : leaves;
+  let best = candidates[0] ?? errors[0]!;
+  for (const error of candidates) if (rank(error) > rank(best)) best = error;
 
   let message = best.message ?? `fails "${best.keyword}"`;
   let detail: string | undefined;
@@ -125,7 +122,7 @@ export function mainReason(errors: ErrorObject[], value: Json): Reason {
       message = `must be ${alternatives(leaves, best)}`;
       break;
     case "enum": {
-      const refused = valueAt(value, best.instancePath);
+      const refused = best.data as Json | undefined;
       detail = best.propertyName ?? (refused === undefined ? undefined : JSON.stringify(refused));
       const others = alternatives(leaves, best);
       message = others === ENUM ? "is not one of the allowed values" : `must be ${others}`;

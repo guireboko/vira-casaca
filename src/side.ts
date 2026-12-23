@@ -4,7 +4,7 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import ajvDraft04 from "ajv-draft-04";
 import ajvFormats from "ajv-formats";
 import { createRequire } from "node:module";
-import { isObject, own, parsePointer, pointer, type Json, type JsonObject } from "./json.js";
+import { deepEqual, isObject, own, parsePointer, pointer, type Json, type JsonObject } from "./json.js";
 
 export type Draft = "04" | "06" | "07" | "2019-09" | "2020-12";
 export const DRAFTS: readonly Draft[] = ["04", "06", "07", "2019-09", "2020-12"];
@@ -180,6 +180,22 @@ export class Side {
       const place = isObject(error.parentSchema) ? this.places().get(error.parentSchema) : undefined;
       return place === undefined ? error : { ...error, schemaPath: `${place}/${error.keyword}` };
     });
+  }
+
+  /** The same rule, at the same place, as in an error from the other version. */
+  hasRule(error: ErrorObject): boolean {
+    const at = error.schemaPath.indexOf("#");
+    if (at < 0 || !isObject(error.parentSchema)) return false;
+    const document = error.schemaPath.slice(0, at);
+    const place = error.schemaPath.slice(at + 1);
+    let schema = this.documents.get(document === "" ? this.rootKey : document);
+    for (const key of parsePointer(place).slice(0, -1)) {
+      schema = Array.isArray(schema) ? schema[Number(key)] : isObject(schema) ? own(schema, key) : undefined;
+    }
+    if (!isObject(schema)) return false;
+    // What "additionalProperties" refuses depends on the keywords around it.
+    if (/^(additional|unevaluated)/.test(error.keyword)) return deepEqual(schema, error.parentSchema as JsonObject);
+    return deepEqual(own(schema, error.keyword), own(error.parentSchema as JsonObject, error.keyword));
   }
 
   private placeCache: Map<object, string> | undefined;

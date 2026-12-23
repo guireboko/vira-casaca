@@ -82,7 +82,7 @@ export function compareInputs(oldInput: SideInput, newInput: SideInput, options:
   const breaking = (value: Json): boolean => (old.validate(value) as boolean) && !(next.validate(value) as boolean);
   /** Two documents with the same key are the same news. */
   const keyFor = (value: Json): string => {
-    const { path, schemaPath, keyword, detail } = mainReason(next.explain(value), value);
+    const { path, schemaPath, keyword, detail } = mainReason(next.explain(value), old);
     const place = `${isDeclared(old.root, value, path) ? "" : "undeclared "}${schemaPath}`;
     if (detail === undefined) return place;
     if (keyword === "required") return `${place} ${detail}`;
@@ -93,7 +93,7 @@ export function compareInputs(oldInput: SideInput, newInput: SideInput, options:
   /** Places that are refused for something else. A good document shows one problem. */
   const distractions = (value: Json): string[] => {
     const errors = next.explain(value);
-    const { path } = mainReason(errors, value);
+    const { path } = mainReason(errors, old);
     const inside = (a: string, b: string) => a === b || a.startsWith(`${b}/`);
     return [...new Set(errors.map((error) => error.instancePath))].filter((other) => !inside(other, path) && !inside(path, other));
   };
@@ -138,7 +138,7 @@ export function compareInputs(oldInput: SideInput, newInput: SideInput, options:
       most = count;
       return true;
     });
-    const reason = mainReason(next.explain(document), document);
+    const reason = mainReason(next.explain(document), old);
     const undeclared = !isDeclared(old.root, document, reason.path);
     const group = reason.keyword === "required" ? key : `${undeclared} ${reason.schemaPath}`;
     const list = groups.get(group) ?? [];
